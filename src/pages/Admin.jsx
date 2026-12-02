@@ -379,6 +379,28 @@ export default function Admin() {
     return () => document.body.classList.remove('admin-dark')
   }, [theme])
 
+  // The admin page runs wider than the public site's text column so the
+  // two-column layout has room; the class also scopes that widening to
+  // this page only.
+  useEffect(() => {
+    document.body.classList.add('admin-page')
+    return () => document.body.classList.remove('admin-page')
+  }, [])
+
+  // Preview column width: a manual Phone / Full toggle (not driven by the
+  // window size), remembered between visits. Phones are the site's main
+  // audience, so phone width is the default.
+  const [previewWidth, setPreviewWidth] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ja-admin-preview')
+      if (saved === 'phone' || saved === 'full') return saved
+    } catch { /* storage unavailable */ }
+    return 'phone'
+  })
+  useEffect(() => {
+    try { localStorage.setItem('ja-admin-preview', previewWidth) } catch { /* ignore */ }
+  }, [previewWidth])
+
   // Published projects plus draft-only projects created here and not yet
   // added to the site (they live only as local drafts until published).
   const allProjects = useMemo(() => {
@@ -677,6 +699,8 @@ export default function Admin() {
         </div>
       )}
 
+      <div className="admin-layout">
+      <div className="admin-col-edit">
       <section className="admin-fields">
         <label>Title <input value={project.title || ''} onChange={e => updateField('title', e.target.value)} /></label>
         <label>Year <input value={project.year || ''} onChange={e => updateField('year', e.target.value)} /></label>
@@ -713,32 +737,6 @@ export default function Admin() {
                 <option value="off">off</option>
               </select>
             </label>
-          </div>
-        </section>
-      )}
-
-      {isFrames && poolFiles.length > 0 && (
-        <section className="admin-pool">
-          <div className="admin-pool-head">
-            <h2>Image pool</h2>
-            <span className="admin-pool-count">{poolFiles.length} in folder · {unusedFiles.length} unused</span>
-            <button type="button" disabled={!unusedFiles.length} onClick={() => appendPhotoFrames(unusedFiles)}>
-              Import all unused ({unusedFiles.length})
-            </button>
-          </div>
-          <div className="admin-poolgrid">
-            {poolFiles.map(path => {
-              const usedAt = usedSrcs.get(path)
-              return (
-                <div key={path} className={`admin-pool-item${usedAt != null ? ' used' : ''}`}>
-                  <img src={path} alt="" loading="lazy" />
-                  <span className="admin-pool-name" title={path}>{path.split('/').pop()}</span>
-                  {usedAt != null
-                    ? <span className="admin-pool-badge">Frame #{usedAt + 1}</span>
-                    : <button type="button" onClick={() => appendPhotoFrames([path])}>+ Add frame</button>}
-                </div>
-              )
-            })}
           </div>
         </section>
       )}
@@ -807,17 +805,6 @@ export default function Admin() {
         </div>
       </section>
 
-      <section className="admin-preview">
-        <h2>Visitor preview</h2>
-        <div className="admin-preview-box">
-          <h1>{project.title}</h1>
-          {project.intro ? <p className="project-intro">{project.intro}</p> : null}
-          {isFrames
-            ? <ProjectFrames project={project} />
-            : previewItems.map((u, idx) => <Unit key={idx} unit={u} />)}
-        </div>
-      </section>
-
       <section className="admin-json">
         <h2>JSON</h2>
         <textarea rows={16} value={jsonText} onChange={e => { setJsonText(e.target.value); setJsonDirty(true); dirtyRef.current = true }} />
@@ -829,6 +816,55 @@ export default function Admin() {
           {jsonDirty ? <span className="admin-dirty">JSON edited — not yet applied</span> : null}
         </div>
       </section>
+      </div>
+
+      <div className="admin-col-side">
+      <div className="admin-side-sticky">
+        <section className="admin-preview">
+          <div className="admin-preview-head">
+            <h2>Visitor preview</h2>
+            <div className="admin-type-seg">
+              <button type="button" className={previewWidth === 'phone' ? 'active' : ''} onClick={() => setPreviewWidth('phone')}>Phone</button>
+              <button type="button" className={previewWidth === 'full' ? 'active' : ''} onClick={() => setPreviewWidth('full')}>Full</button>
+            </div>
+          </div>
+          <div className={`admin-preview-box ${previewWidth === 'phone' ? 'is-phone' : 'is-full'}`}>
+            <h1>{project.title}</h1>
+            {project.intro ? <p className="project-intro">{project.intro}</p> : null}
+            {isFrames
+              ? <ProjectFrames project={project} />
+              : previewItems.map((u, idx) => <Unit key={idx} unit={u} />)}
+          </div>
+        </section>
+
+        {isFrames && poolFiles.length > 0 && (
+          <section className="admin-pool">
+            <div className="admin-pool-head">
+              <h2>Image pool</h2>
+              <span className="admin-pool-count">{poolFiles.length} in folder · {unusedFiles.length} unused</span>
+              <button type="button" disabled={!unusedFiles.length} onClick={() => appendPhotoFrames(unusedFiles)}>
+                Import all unused ({unusedFiles.length})
+              </button>
+            </div>
+            <div className="admin-poolgrid">
+              {poolFiles.map(path => {
+                const usedAt = usedSrcs.get(path)
+                return (
+                  <div key={path} className={`admin-pool-item${usedAt != null ? ' used' : ''}`}>
+                    <img src={path} alt="" loading="lazy" />
+                    <span className="admin-pool-name" title={path}>{path.split('/').pop()}</span>
+                    {usedAt != null
+                      ? <span className="admin-pool-badge">Frame #{usedAt + 1}</span>
+                      : <button type="button" onClick={() => appendPhotoFrames([path])}>+ Add frame</button>}
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        )}
+      </div>
+      </div>
+      </div>
     </div>
   )
 }
