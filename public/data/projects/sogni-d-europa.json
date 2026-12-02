@@ -1,0 +1,83 @@
+{
+  "slug": "sogni-d-europa",
+  "title": "Sogni d'Europa",
+  "year": "2026",
+  "intro": "Dreams of Europe",
+  "statement": "",
+  "presentation": {
+    "mode": "story",
+    "theme": "dark",
+    "defaultTransition": "fade",
+    "snap": "soft"
+  },
+  "frames": [
+    {
+      "type": "photo",
+      "image": {
+        "src": "/images/sogni-d-europa/Sogni-1.jpg",
+        "alt": "",
+        "w": 1800,
+        "h": 2400
+      },
+      "width": "narrow"
+    },
+    {
+      "type": "photo",
+      "image": {
+        "src": "/images/sogni-d-europa/Sogni-6.jpg",
+        "alt": ""
+      },
+      "width": "narrow"
+    },
+    {
+      "type": "photo",
+      "image": {
+        "src": "/images/sogni-d-europa/Sogni-5.jpg",
+        "alt": "",
+        "w": 2400,
+        "h": 1800
+      },
+      "width": "narrow"
+    },
+    {
+      "type": "photo",
+      "image": {
+        "src": "/images/sogni-d-europa/Sogni-25.jpg",
+        "alt": "",
+        "w": 1800,
+        "h": 2400
+      },
+      "width": "standard"
+    },
+    {
+      "type": "photo",
+      "image": {
+        "src": "/images/sogni-d-europa/Sogni-22.jpg",
+        "alt": "",
+        "w": 1800,
+        "h": 2400
+      },
+      "width": "standard"
+    },
+    {
+      "type": "photo",
+      "image": {
+        "src": "/images/sogni-d-europa/Sogni-24.jpg",
+        "alt": "",
+        "w": 1800,
+        "h": 2400
+      },
+      "width": "standard"
+    },
+    {
+      "type": "photo",
+      "image": {
+        "src": "/images/sogni-d-europa/Sogni-19.jpg",
+        "alt": "",
+        "w": 1800,
+        "h": 2400
+      },
+      "width": "standard"
+    }
+  ]
+}
