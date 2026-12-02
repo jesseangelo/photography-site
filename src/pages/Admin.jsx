@@ -65,6 +65,26 @@ function defaultFrame(type, text) {
   }
 }
 
+// One-line description of a frame or unit, shown when its editor card is
+// collapsed in the list so the sequence stays scannable.
+function itemSummary(item, isFrames) {
+  const base = p => (p || '').split('/').pop()
+  if (!isFrames) {
+    if (item.type === 'title' || item.type === 'text') return (item.text || '').slice(0, 60)
+    return (item.images || []).map(im => base(im.src) || im.title || 'no image').join(' + ')
+  }
+  switch (item.type) {
+    case 'photo': return base(item.image && item.image.src) || 'no image'
+    case 'pair': return (item.images || []).map(im => base(im.src) || 'no image').join(' + ')
+    case 'title': return item.title || ''
+    case 'section': return item.title || item.label || ''
+    case 'text': return (item.body || '').replace(/\s+/g, ' ').slice(0, 60)
+    case 'breath': return `size ${item.size || 'm'}`
+    case 'end': return 'closing frame'
+    default: return ''
+  }
+}
+
 function Thumb({ src, localUrl }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => { setFailed(false) }, [src, localUrl])
@@ -124,11 +144,20 @@ function useBrowse(slug, apply) {
   return [localUrl, onBrowse]
 }
 
-function ImageFields({ image, onChange, slug, folderImages }) {
+function ImageFields({ image, onChange, slug, folderImages, caption, onCaptionChange }) {
   const im = image || {}
   const set = (field, value) => onChange({ ...im, [field]: value })
   const [localUrl, onBrowse] = useBrowse(slug, (src, dims) =>
     onChange({ ...im, src, ...(dims ? { w: dims.w, h: dims.h } : {}) }))
+  // The set-once fields (alt, mobile variant, pixel size, caption) live
+  // behind a collapsed "Image details" toggle so the frame list stays
+  // scannable; chips on the toggle say what is already filled in.
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const chips = []
+  if (onCaptionChange && caption) chips.push('Caption set')
+  if (im.mobileSrc) chips.push('Mobile file set')
+  if (im.alt ?? im.title) chips.push('Alt set')
+  if (im.w && im.h) chips.push(`${im.w} × ${im.h}`)
   return (
     <div>
       <div className="admin-srcrow">
@@ -141,19 +170,33 @@ function ImageFields({ image, onChange, slug, folderImages }) {
             onPick={path => set('src', path)} onBrowse={onBrowse} />
         </div>
       </div>
-      <div className="admin-frame-fields">
-        <label>Alt text
-          <input placeholder="Describes the image" value={im.alt ?? im.title ?? ''} onChange={e => set('alt', e.target.value)} />
-        </label>
-        <label>Mobile file (optional)
-          <input placeholder="/images/project/file-mobile.jpg" value={im.mobileSrc || ''} onChange={e => set('mobileSrc', e.target.value)} />
-        </label>
-        <label>Width px
-          <input type="number" value={im.w || ''} onChange={e => set('w', e.target.value === '' ? undefined : Number(e.target.value))} />
-        </label>
-        <label>Height px
-          <input type="number" value={im.h || ''} onChange={e => set('h', e.target.value === '' ? undefined : Number(e.target.value))} />
-        </label>
+      <div className="admin-details">
+        <button type="button" className="admin-details-toggle" aria-expanded={detailsOpen}
+          onClick={() => setDetailsOpen(o => !o)}>
+          <span>{detailsOpen ? '▾' : '▸'} Image details</span>
+          {chips.map(c => <span key={c} className="admin-chip">{c}</span>)}
+        </button>
+        {detailsOpen && (
+          <div className="admin-frame-fields">
+            {onCaptionChange && (
+              <label className="full">Caption (leave empty to hide)
+                <input value={caption || ''} onChange={e => onCaptionChange(e.target.value)} />
+              </label>
+            )}
+            <label>Alt text
+              <input placeholder="Describes the image" value={im.alt ?? im.title ?? ''} onChange={e => set('alt', e.target.value)} />
+            </label>
+            <label>Mobile file (optional)
+              <input placeholder="/images/project/file-mobile.jpg" value={im.mobileSrc || ''} onChange={e => set('mobileSrc', e.target.value)} />
+            </label>
+            <label>Width px
+              <input type="number" value={im.w || ''} onChange={e => set('w', e.target.value === '' ? undefined : Number(e.target.value))} />
+            </label>
+            <label>Height px
+              <input type="number" value={im.h || ''} onChange={e => set('h', e.target.value === '' ? undefined : Number(e.target.value))} />
+            </label>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -251,12 +294,8 @@ function FrameFields({ frame, update, slug, folderImages }) {
               ))}
             </div>
           </div>
-          <ImageFields image={frame.image} onChange={image => set({ image })} slug={slug} folderImages={folderImages} />
-          <div className="admin-frame-fields" style={{ marginTop: 8 }}>
-            <label className="full">Caption (leave empty to hide)
-              <input value={frame.caption || ''} onChange={e => set({ caption: e.target.value })} />
-            </label>
-          </div>
+          <ImageFields image={frame.image} onChange={image => set({ image })} slug={slug} folderImages={folderImages}
+            caption={frame.caption} onCaptionChange={value => set({ caption: value })} />
         </div>
       )}
 
@@ -312,6 +351,7 @@ export default function Admin() {
   const [jsonDirty, setJsonDirty] = useState(false)
   const [jsonMsg, setJsonMsg] = useState('')
   const [dragIdx, setDragIdx] = useState(null)
+  const [openIdx, setOpenIdx] = useState(0)
   const [folderImages, setFolderImages] = useState(null)
   const [focusReq, setFocusReq] = useState(null)
   const [extraProjects, setExtraProjects] = useState([])
@@ -322,6 +362,22 @@ export default function Admin() {
   const [addTitle, setAddTitle] = useState('')
   const [addPartner, setAddPartner] = useState('')
   const dirtyRef = useRef(false)
+
+  // Dark mode for the admin only: a saved choice wins, otherwise follow the
+  // OS setting. The class goes on <body> so the whole page (site header and
+  // preview included) flips with it, and is removed when leaving the admin.
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ja-admin-theme')
+      if (saved === 'dark' || saved === 'light') return saved
+    } catch { /* storage unavailable */ }
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  })
+  useEffect(() => {
+    document.body.classList.toggle('admin-dark', theme === 'dark')
+    try { localStorage.setItem('ja-admin-theme', theme) } catch { /* ignore */ }
+    return () => document.body.classList.remove('admin-dark')
+  }, [theme])
 
   // Published projects plus draft-only projects created here and not yet
   // added to the site (they live only as local drafts until published).
@@ -402,6 +458,7 @@ export default function Admin() {
       try { localStorage.setItem(draftKey(slug), JSON.stringify(converted)) } catch { /* ignore */ }
     }
     setProject(converted)
+    setOpenIdx(0)
     setJsonMsg('')
     setJsonDirty(false)
     dirtyRef.current = false
@@ -430,17 +487,23 @@ export default function Admin() {
     const list = items.slice()
     ;[list[i], list[j]] = [list[j], list[i]]
     save({ ...project, [itemKey]: list })
+    setOpenIdx(j)
     setFocusReq({ idx: j, dir, n: Date.now() })
   }
-  const removeItem = i => save({ ...project, [itemKey]: items.filter((_, idx) => idx !== i) })
+  const removeItem = i => {
+    save({ ...project, [itemKey]: items.filter((_, idx) => idx !== i) })
+    setOpenIdx(o => (i < o ? o - 1 : i === o ? Math.min(o, items.length - 2) : o))
+  }
   const reorder = (from, to) => {
     if (from === to || from == null) return
     const list = items.slice()
     const [moved] = list.splice(from, 1)
     list.splice(to, 0, moved)
     save({ ...project, [itemKey]: list })
+    setOpenIdx(to)
   }
   const addItem = () => {
+    setOpenIdx(items.length)
     if (isFrames) {
       save({ ...project, frames: [...items, defaultFrame(addType, addTitle)] })
     } else {
@@ -456,6 +519,54 @@ export default function Admin() {
     }
     setAddTitle(''); setAddPartner('')
   }
+  // Image pool: every file in the project's folder (natural-sorted, so
+  // Sogni-2 comes before Sogni-10), which of them are already placed in a
+  // frame, and adding the rest as photo frames in bulk.
+  const poolFiles = useMemo(() => {
+    const files = (folderImages && slug && folderImages[slug]) || []
+    return [...files].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  }, [folderImages, slug])
+  const usedSrcs = useMemo(() => {
+    const map = new Map()
+    items.forEach((f, idx) => {
+      const srcs = Array.isArray(f.images) ? f.images.map(im => im.src) : [f.image && f.image.src]
+      srcs.forEach(s => { if (s && !map.has(s)) map.set(s, idx) })
+    })
+    return map
+  }, [items])
+  const unusedFiles = poolFiles.filter(p => !usedSrcs.has(p))
+  const saveFn = fn => {
+    setProject(cur => {
+      if (!cur) return cur
+      const next = fn(cur)
+      if (next !== cur) {
+        try { localStorage.setItem(draftKey(next.slug), JSON.stringify(next)) } catch { /* ignore */ }
+      }
+      return next
+    })
+  }
+  const appendPhotoFrames = paths => {
+    if (!paths.length || !isFrames) return
+    const start = items.length
+    save({ ...project, frames: [...items, ...paths.map(src => ({ type: 'photo', image: { src, alt: '' }, width: 'standard' }))] })
+    setOpenIdx(start)
+    // Fill in each new frame's real pixel dimensions once its image loads;
+    // the src check keeps the patch off any frame that has since moved.
+    paths.forEach((src, k) => {
+      const probe = new Image()
+      probe.onload = () => saveFn(cur => {
+        if (!Array.isArray(cur.frames)) return cur
+        const at = start + k
+        const frame = cur.frames[at]
+        if (!frame || !frame.image || frame.image.src !== src) return cur
+        const frames = cur.frames.slice()
+        frames[at] = { ...frame, image: { ...frame.image, w: probe.naturalWidth, h: probe.naturalHeight } }
+        return { ...cur, frames }
+      })
+      probe.src = src
+    })
+  }
+
   const applyJson = () => {
     let data
     try { data = JSON.parse(jsonText) } catch (e) { setJsonMsg(`That JSON doesn’t parse: ${e.message}`); return }
@@ -517,7 +628,12 @@ export default function Admin() {
 
   return (
     <div className="admin">
-      <h1>Admin</h1>
+      <div className="admin-head">
+        <h1>Admin</h1>
+        <button className="admin-theme-toggle" onClick={() => setTheme(t => (t === 'dark' ? 'light' : 'dark'))}>
+          {theme === 'dark' ? '☀ Light mode' : '☾ Dark mode'}
+        </button>
+      </div>
       <p className="admin-note">
         This page is unlinked — you’re here by bookmark. It holds no credentials and can’t publish.
         Edits save as a draft in this browser only. To publish: download the JSON, drop it into
@@ -601,11 +717,39 @@ export default function Admin() {
         </section>
       )}
 
+      {isFrames && poolFiles.length > 0 && (
+        <section className="admin-pool">
+          <div className="admin-pool-head">
+            <h2>Image pool</h2>
+            <span className="admin-pool-count">{poolFiles.length} in folder · {unusedFiles.length} unused</span>
+            <button type="button" disabled={!unusedFiles.length} onClick={() => appendPhotoFrames(unusedFiles)}>
+              Import all unused ({unusedFiles.length})
+            </button>
+          </div>
+          <div className="admin-poolgrid">
+            {poolFiles.map(path => {
+              const usedAt = usedSrcs.get(path)
+              return (
+                <div key={path} className={`admin-pool-item${usedAt != null ? ' used' : ''}`}>
+                  <img src={path} alt="" loading="lazy" />
+                  <span className="admin-pool-name" title={path}>{path.split('/').pop()}</span>
+                  {usedAt != null
+                    ? <span className="admin-pool-badge">Frame #{usedAt + 1}</span>
+                    : <button type="button" onClick={() => appendPhotoFrames([path])}>+ Add frame</button>}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
       <section className="admin-units">
-        {items.map((item, i) => (
+        {items.map((item, i) => {
+          const open = openIdx === i
+          return (
           <div
             key={i}
-            className="admin-unit"
+            className={`admin-unit${open ? '' : ' collapsed'}`}
             data-admin-idx={i}
             draggable
             onDragStart={() => setDragIdx(i)}
@@ -613,20 +757,24 @@ export default function Admin() {
             onDrop={() => { reorder(dragIdx, i); setDragIdx(null) }}
           >
             <div className="admin-unit-head">
+              <button type="button" className="admin-collapse-toggle" aria-expanded={open}
+                aria-label={open ? 'Collapse frame' : 'Expand frame'}
+                onClick={() => setOpenIdx(open ? -1 : i)}>{open ? '▾' : '▸'}</button>
               <span className="admin-unit-num">#{i + 1}</span>
               <div className="admin-type-seg">
                 {typeList.map(t => (
                   <button key={t.id} className={item.type === t.id ? 'active' : ''}
-                    onClick={() => updateItem(i, isFrames ? normalizeFrame({ ...item, type: t.id }) : normalizeUnit({ ...item, type: t.id }))}>{t.label}</button>
+                    onClick={() => { setOpenIdx(i); updateItem(i, isFrames ? normalizeFrame({ ...item, type: t.id }) : normalizeUnit({ ...item, type: t.id })) }}>{t.label}</button>
                 ))}
               </div>
+              {!open && <span className="admin-unit-summary">{itemSummary(item, isFrames)}</span>}
               <div className="admin-unit-actions">
                 <button onClick={() => move(i, -1)} aria-label="Move up">↑</button>
                 <button onClick={() => move(i, 1)} aria-label="Move down">↓</button>
                 <button onClick={() => removeItem(i)} aria-label="Remove">✕</button>
               </div>
             </div>
-            {isFrames ? (
+            {open && (isFrames ? (
               <FrameFields frame={item} update={item2 => updateItem(i, item2)} slug={slug} folderImages={folderImages} />
             ) : (item.type === 'title' || item.type === 'text') ? (
               <textarea className="admin-unit-text" rows={item.type === 'text' ? 6 : 2}
@@ -641,9 +789,10 @@ export default function Admin() {
                     }} />
                 ))}
               </div>
-            )}
+            ))}
           </div>
-        ))}
+          )
+        })}
       </section>
 
       <section className="admin-add">
