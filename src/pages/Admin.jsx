@@ -85,13 +85,14 @@ function itemSummary(item, isFrames) {
   }
 }
 
-function Thumb({ src, localUrl }) {
+function Thumb({ src, localUrl, big }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => { setFailed(false) }, [src, localUrl])
   const shown = localUrl || src
-  if (!shown) return <div className="admin-thumb admin-thumb-empty">no image</div>
-  if (failed) return <div className="admin-thumb admin-thumb-empty" title={src}>not on site yet</div>
-  return <img className="admin-thumb" src={shown} alt="" loading="lazy" onError={() => setFailed(true)} />
+  const cls = `admin-thumb${big ? ' admin-thumb-big' : ''}`
+  if (!shown) return <div className={`${cls} admin-thumb-empty`}>no image</div>
+  if (failed) return <div className={`${cls} admin-thumb-empty`} title={src}>not on site yet</div>
+  return <img className={cls} src={shown} alt="" loading="lazy" onError={() => setFailed(true)} />
 }
 
 // Buttons + panel for choosing an image without typing a filename:
@@ -144,7 +145,7 @@ function useBrowse(slug, apply) {
   return [localUrl, onBrowse]
 }
 
-function ImageFields({ image, onChange, slug, folderImages, caption, onCaptionChange }) {
+function ImageFields({ image, onChange, slug, folderImages, caption, onCaptionChange, large }) {
   const im = image || {}
   const set = (field, value) => onChange({ ...im, [field]: value })
   const [localUrl, onBrowse] = useBrowse(slug, (src, dims) =>
@@ -160,8 +161,9 @@ function ImageFields({ image, onChange, slug, folderImages, caption, onCaptionCh
   if (im.w && im.h) chips.push(`${im.w} × ${im.h}`)
   return (
     <div>
+      {large && <Thumb big src={im.src} localUrl={localUrl} />}
       <div className="admin-srcrow">
-        <Thumb src={im.src} localUrl={localUrl} />
+        {!large && <Thumb src={im.src} localUrl={localUrl} />}
         <div className="admin-srcmain">
           <label className="admin-srclabel">Image file
             <input placeholder="/images/project/file.jpg" value={im.src || ''} onChange={e => set('src', e.target.value)} />
@@ -294,7 +296,7 @@ function FrameFields({ frame, update, slug, folderImages }) {
               ))}
             </div>
           </div>
-          <ImageFields image={frame.image} onChange={image => set({ image })} slug={slug} folderImages={folderImages}
+          <ImageFields large image={frame.image} onChange={image => set({ image })} slug={slug} folderImages={folderImages}
             caption={frame.caption} onCaptionChange={value => set({ caption: value })} />
         </div>
       )}
