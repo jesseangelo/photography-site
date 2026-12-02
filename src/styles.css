@@ -253,6 +253,19 @@ html.story-snap { scroll-snap-type: y proximity; }
 .project-frames-story .frame-w-wide .frame-caption { max-width: 1500px; }
 .project-frames-story .frame-w-bleed .frame-caption { padding: 0 20px; }
 
+/* Fit to stage: a story photo frame is never taller than the screen.
+   The width setting still caps the width; the height is capped too
+   (84vh of image + the frame's 7vh top/bottom padding ≈ one screen),
+   so a vertical is seen whole instead of running off the bottom.
+   Nothing is cropped — the image scales down, stays centered, and
+   the black stage takes up the slack. */
+.project-frames-story .frame-photo { display: flex; flex-direction: column; align-items: center; }
+.project-frames-story .frame-photo .frame { text-align: center; }
+.project-frames-story .frame-photo .frame img {
+  width: auto; height: auto; max-width: 100%;
+  max-height: 84vh; max-height: 84dvh;
+}
+
 /* Pair frames in story mode (gallery mode reuses .unit-pair) */
 .frame-pair-story { display: flex; gap: 28px; max-width: 1100px; margin: 0 auto; width: 100%; align-items: flex-start; padding: 7vh 20px; }
 .frame-pair-story .frame { max-width: none; }
