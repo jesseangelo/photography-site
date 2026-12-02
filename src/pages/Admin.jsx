@@ -65,26 +65,6 @@ function defaultFrame(type, text) {
   }
 }
 
-// One-line description of a frame or unit, shown when its editor card is
-// collapsed in the list so the sequence stays scannable.
-function itemSummary(item, isFrames) {
-  const base = p => (p || '').split('/').pop()
-  if (!isFrames) {
-    if (item.type === 'title' || item.type === 'text') return (item.text || '').slice(0, 60)
-    return (item.images || []).map(im => base(im.src) || im.title || 'no image').join(' + ')
-  }
-  switch (item.type) {
-    case 'photo': return base(item.image && item.image.src) || 'no image'
-    case 'pair': return (item.images || []).map(im => base(im.src) || 'no image').join(' + ')
-    case 'title': return item.title || ''
-    case 'section': return item.title || item.label || ''
-    case 'text': return (item.body || '').replace(/\s+/g, ' ').slice(0, 60)
-    case 'breath': return `size ${item.size || 'm'}`
-    case 'end': return 'closing frame'
-    default: return ''
-  }
-}
-
 function Thumb({ src, localUrl, big }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => { setFailed(false) }, [src, localUrl])
@@ -353,9 +333,8 @@ export default function Admin() {
   const [jsonDirty, setJsonDirty] = useState(false)
   const [jsonMsg, setJsonMsg] = useState('')
   const [dragIdx, setDragIdx] = useState(null)
-  const [openIdx, setOpenIdx] = useState(0)
-  const [folderImages, setFolderImages] = useState(null)
   const [focusReq, setFocusReq] = useState(null)
+  const [folderImages, setFolderImages] = useState(null)
   const [extraProjects, setExtraProjects] = useState([])
   const [showNew, setShowNew] = useState(false)
   const [newTitle, setNewTitle] = useState('')
@@ -482,7 +461,6 @@ export default function Admin() {
       try { localStorage.setItem(draftKey(slug), JSON.stringify(converted)) } catch { /* ignore */ }
     }
     setProject(converted)
-    setOpenIdx(0)
     setJsonMsg('')
     setJsonDirty(false)
     dirtyRef.current = false
@@ -511,12 +489,10 @@ export default function Admin() {
     const list = items.slice()
     ;[list[i], list[j]] = [list[j], list[i]]
     save({ ...project, [itemKey]: list })
-    setOpenIdx(j)
     setFocusReq({ idx: j, dir, n: Date.now() })
   }
   const removeItem = i => {
     save({ ...project, [itemKey]: items.filter((_, idx) => idx !== i) })
-    setOpenIdx(o => (i < o ? o - 1 : i === o ? Math.min(o, items.length - 2) : o))
   }
   const reorder = (from, to) => {
     if (from === to || from == null) return
@@ -524,10 +500,10 @@ export default function Admin() {
     const [moved] = list.splice(from, 1)
     list.splice(to, 0, moved)
     save({ ...project, [itemKey]: list })
-    setOpenIdx(to)
+    setFocusReq({ idx: to, n: Date.now() })
   }
   const addItem = () => {
-    setOpenIdx(items.length)
+    setFocusReq({ idx: items.length, n: Date.now() })
     if (isFrames) {
       save({ ...project, frames: [...items, defaultFrame(addType, addTitle)] })
     } else {
@@ -573,7 +549,7 @@ export default function Admin() {
     if (!paths.length || !isFrames) return
     const start = items.length
     save({ ...project, frames: [...items, ...paths.map(src => ({ type: 'photo', image: { src, alt: '' }, width: 'standard' }))] })
-    setOpenIdx(start)
+    setFocusReq({ idx: start, n: Date.now() })
     // Fill in each new frame's real pixel dimensions once its image loads;
     // the src check keeps the patch off any frame that has since moved.
     paths.forEach((src, k) => {
@@ -745,11 +721,10 @@ export default function Admin() {
 
       <section className="admin-units">
         {items.map((item, i) => {
-          const open = openIdx === i
           return (
           <div
             key={i}
-            className={`admin-unit${open ? '' : ' collapsed'}`}
+            className="admin-unit"
             data-admin-idx={i}
             draggable
             onDragStart={() => setDragIdx(i)}
@@ -757,19 +732,15 @@ export default function Admin() {
             onDrop={() => { reorder(dragIdx, i); setDragIdx(null) }}
           >
             <div className="admin-unit-head">
-              <button type="button" className="admin-collapse-toggle" aria-expanded={open}
-                aria-label={open ? 'Collapse frame' : 'Expand frame'}
-                onClick={() => setOpenIdx(open ? -1 : i)}>{open ? '▾' : '▸'}</button>
               <span className="admin-unit-num">#{i + 1}</span>
               <span className="admin-type-label">{(typeList.find(t => t.id === item.type) || {}).label || item.type}</span>
-              {!open && <span className="admin-unit-summary">{itemSummary(item, isFrames)}</span>}
               <div className="admin-unit-actions">
                 <button onClick={() => move(i, -1)} aria-label="Move up">↑</button>
                 <button onClick={() => move(i, 1)} aria-label="Move down">↓</button>
                 <button onClick={() => removeItem(i)} aria-label="Remove">✕</button>
               </div>
             </div>
-            {open && (isFrames ? (
+            {(isFrames ? (
               <FrameFields frame={item} update={item2 => updateItem(i, item2)} slug={slug} folderImages={folderImages} />
             ) : (item.type === 'title' || item.type === 'text') ? (
               <textarea className="admin-unit-text" rows={item.type === 'text' ? 6 : 2}
