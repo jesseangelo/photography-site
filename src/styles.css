@@ -440,6 +440,8 @@ body.admin-page .site { max-width: 1560px; }
   .admin-col-side .admin-preview-box { max-height: 70vh; }
 }
 
+.admin-unit.synced { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
 /* Overview-size preview at the top of every photo frame card */
 .admin-thumb-big { width: 100%; height: auto; max-height: 150px; object-fit: contain; margin-bottom: 10px; }
 .admin-thumb-big.admin-thumb-empty { height: 110px; }

@@ -334,6 +334,7 @@ export default function Admin() {
   const [jsonMsg, setJsonMsg] = useState('')
   const [dragIdx, setDragIdx] = useState(null)
   const [focusReq, setFocusReq] = useState(null)
+  const [syncIdx, setSyncIdx] = useState(null)
   const [folderImages, setFolderImages] = useState(null)
   const [extraProjects, setExtraProjects] = useState([])
   const [showNew, setShowNew] = useState(false)
@@ -461,6 +462,7 @@ export default function Admin() {
       try { localStorage.setItem(draftKey(slug), JSON.stringify(converted)) } catch { /* ignore */ }
     }
     setProject(converted)
+    setSyncIdx(null)
     setJsonMsg('')
     setJsonDirty(false)
     dirtyRef.current = false
@@ -493,6 +495,18 @@ export default function Admin() {
   }
   const removeItem = i => {
     save({ ...project, [itemKey]: items.filter((_, idx) => idx !== i) })
+  }
+  // Clicking a frame card's image or head (not its fields or buttons)
+  // scrolls the visitor preview to that frame and marks the card as the
+  // synced one — the overview and the detail view stay linked.
+  const syncPreview = i => {
+    setSyncIdx(i)
+    const box = document.querySelector('.admin-preview-box')
+    const target = box && box.querySelector(`[data-frame-index="${i}"]`)
+    if (box && target) {
+      const top = box.scrollTop + target.getBoundingClientRect().top - box.getBoundingClientRect().top - 8
+      box.scrollTo({ top, behavior: 'smooth' })
+    }
   }
   const reorder = (from, to) => {
     if (from === to || from == null) return
@@ -724,12 +738,13 @@ export default function Admin() {
           return (
           <div
             key={i}
-            className="admin-unit"
+            className={`admin-unit${isFrames && syncIdx === i ? ' synced' : ''}`}
             data-admin-idx={i}
             draggable
             onDragStart={() => setDragIdx(i)}
             onDragOver={e => e.preventDefault()}
             onDrop={() => { reorder(dragIdx, i); setDragIdx(null) }}
+            onClick={isFrames ? e => { if (!e.target.closest('input, textarea, select, button, a, label')) syncPreview(i) } : undefined}
           >
             <div className="admin-unit-head">
               <span className="admin-unit-num">#{i + 1}</span>
