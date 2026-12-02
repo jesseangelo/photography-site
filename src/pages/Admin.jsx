@@ -759,12 +759,7 @@ export default function Admin() {
                 aria-label={open ? 'Collapse frame' : 'Expand frame'}
                 onClick={() => setOpenIdx(open ? -1 : i)}>{open ? '▾' : '▸'}</button>
               <span className="admin-unit-num">#{i + 1}</span>
-              <div className="admin-type-seg">
-                {typeList.map(t => (
-                  <button key={t.id} className={item.type === t.id ? 'active' : ''}
-                    onClick={() => { setOpenIdx(i); updateItem(i, isFrames ? normalizeFrame({ ...item, type: t.id }) : normalizeUnit({ ...item, type: t.id })) }}>{t.label}</button>
-                ))}
-              </div>
+              <span className="admin-type-label">{(typeList.find(t => t.id === item.type) || {}).label || item.type}</span>
               {!open && <span className="admin-unit-summary">{itemSummary(item, isFrames)}</span>}
               <div className="admin-unit-actions">
                 <button onClick={() => move(i, -1)} aria-label="Move up">↑</button>
