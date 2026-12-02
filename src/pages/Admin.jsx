@@ -838,7 +838,7 @@ export default function Admin() {
               <h2>Image pool</h2>
               <span className="admin-pool-count">{poolFiles.length} in folder · {unusedFiles.length} unused</span>
               <button type="button" disabled={!unusedFiles.length} onClick={() => appendPhotoFrames(unusedFiles)}>
-                Import all unused ({unusedFiles.length})
+                Add all unused ({unusedFiles.length})
               </button>
             </div>
             <div className="admin-poolgrid">
