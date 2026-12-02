@@ -65,33 +65,14 @@ function defaultFrame(type, text) {
   }
 }
 
-// One-line description of a frame or unit, shown when its editor card is
-// collapsed in the list so the sequence stays scannable.
-function itemSummary(item, isFrames) {
-  const base = p => (p || '').split('/').pop()
-  if (!isFrames) {
-    if (item.type === 'title' || item.type === 'text') return (item.text || '').slice(0, 60)
-    return (item.images || []).map(im => base(im.src) || im.title || 'no image').join(' + ')
-  }
-  switch (item.type) {
-    case 'photo': return base(item.image && item.image.src) || 'no image'
-    case 'pair': return (item.images || []).map(im => base(im.src) || 'no image').join(' + ')
-    case 'title': return item.title || ''
-    case 'section': return item.title || item.label || ''
-    case 'text': return (item.body || '').replace(/\s+/g, ' ').slice(0, 60)
-    case 'breath': return `size ${item.size || 'm'}`
-    case 'end': return 'closing frame'
-    default: return ''
-  }
-}
-
-function Thumb({ src, localUrl }) {
+function Thumb({ src, localUrl, big }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => { setFailed(false) }, [src, localUrl])
   const shown = localUrl || src
-  if (!shown) return <div className="admin-thumb admin-thumb-empty">no image</div>
-  if (failed) return <div className="admin-thumb admin-thumb-empty" title={src}>not on site yet</div>
-  return <img className="admin-thumb" src={shown} alt="" loading="lazy" onError={() => setFailed(true)} />
+  const cls = `admin-thumb${big ? ' admin-thumb-big' : ''}`
+  if (!shown) return <div className={`${cls} admin-thumb-empty`}>no image</div>
+  if (failed) return <div className={`${cls} admin-thumb-empty`} title={src}>not on site yet</div>
+  return <img className={cls} src={shown} alt="" loading="lazy" onError={() => setFailed(true)} />
 }
 
 // Buttons + panel for choosing an image without typing a filename:
@@ -144,7 +125,7 @@ function useBrowse(slug, apply) {
   return [localUrl, onBrowse]
 }
 
-function ImageFields({ image, onChange, slug, folderImages, caption, onCaptionChange }) {
+function ImageFields({ image, onChange, slug, folderImages, caption, onCaptionChange, large }) {
   const im = image || {}
   const set = (field, value) => onChange({ ...im, [field]: value })
   const [localUrl, onBrowse] = useBrowse(slug, (src, dims) =>
@@ -160,8 +141,9 @@ function ImageFields({ image, onChange, slug, folderImages, caption, onCaptionCh
   if (im.w && im.h) chips.push(`${im.w} × ${im.h}`)
   return (
     <div>
+      {large && <Thumb big src={im.src} localUrl={localUrl} />}
       <div className="admin-srcrow">
-        <Thumb src={im.src} localUrl={localUrl} />
+        {!large && <Thumb src={im.src} localUrl={localUrl} />}
         <div className="admin-srcmain">
           <label className="admin-srclabel">Image file
             <input placeholder="/images/project/file.jpg" value={im.src || ''} onChange={e => set('src', e.target.value)} />
@@ -294,7 +276,7 @@ function FrameFields({ frame, update, slug, folderImages }) {
               ))}
             </div>
           </div>
-          <ImageFields image={frame.image} onChange={image => set({ image })} slug={slug} folderImages={folderImages}
+          <ImageFields large image={frame.image} onChange={image => set({ image })} slug={slug} folderImages={folderImages}
             caption={frame.caption} onCaptionChange={value => set({ caption: value })} />
         </div>
       )}
@@ -351,9 +333,9 @@ export default function Admin() {
   const [jsonDirty, setJsonDirty] = useState(false)
   const [jsonMsg, setJsonMsg] = useState('')
   const [dragIdx, setDragIdx] = useState(null)
-  const [openIdx, setOpenIdx] = useState(0)
-  const [folderImages, setFolderImages] = useState(null)
   const [focusReq, setFocusReq] = useState(null)
+  const [syncIdx, setSyncIdx] = useState(null)
+  const [folderImages, setFolderImages] = useState(null)
   const [extraProjects, setExtraProjects] = useState([])
   const [showNew, setShowNew] = useState(false)
   const [newTitle, setNewTitle] = useState('')
@@ -378,6 +360,28 @@ export default function Admin() {
     try { localStorage.setItem('ja-admin-theme', theme) } catch { /* ignore */ }
     return () => document.body.classList.remove('admin-dark')
   }, [theme])
+
+  // The admin page runs wider than the public site's text column so the
+  // two-column layout has room; the class also scopes that widening to
+  // this page only.
+  useEffect(() => {
+    document.body.classList.add('admin-page')
+    return () => document.body.classList.remove('admin-page')
+  }, [])
+
+  // Preview column width: a manual Phone / Full toggle (not driven by the
+  // window size), remembered between visits. Phones are the site's main
+  // audience, so phone width is the default.
+  const [previewWidth, setPreviewWidth] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ja-admin-preview')
+      if (saved === 'phone' || saved === 'full') return saved
+    } catch { /* storage unavailable */ }
+    return 'phone'
+  })
+  useEffect(() => {
+    try { localStorage.setItem('ja-admin-preview', previewWidth) } catch { /* ignore */ }
+  }, [previewWidth])
 
   // Published projects plus draft-only projects created here and not yet
   // added to the site (they live only as local drafts until published).
@@ -458,7 +462,7 @@ export default function Admin() {
       try { localStorage.setItem(draftKey(slug), JSON.stringify(converted)) } catch { /* ignore */ }
     }
     setProject(converted)
-    setOpenIdx(0)
+    setSyncIdx(null)
     setJsonMsg('')
     setJsonDirty(false)
     dirtyRef.current = false
@@ -487,12 +491,22 @@ export default function Admin() {
     const list = items.slice()
     ;[list[i], list[j]] = [list[j], list[i]]
     save({ ...project, [itemKey]: list })
-    setOpenIdx(j)
     setFocusReq({ idx: j, dir, n: Date.now() })
   }
   const removeItem = i => {
     save({ ...project, [itemKey]: items.filter((_, idx) => idx !== i) })
-    setOpenIdx(o => (i < o ? o - 1 : i === o ? Math.min(o, items.length - 2) : o))
+  }
+  // Clicking a frame card's image or head (not its fields or buttons)
+  // scrolls the visitor preview to that frame and marks the card as the
+  // synced one — the overview and the detail view stay linked.
+  const syncPreview = i => {
+    setSyncIdx(i)
+    const box = document.querySelector('.admin-preview-box')
+    const target = box && box.querySelector(`[data-frame-index="${i}"]`)
+    if (box && target) {
+      const top = box.scrollTop + target.getBoundingClientRect().top - box.getBoundingClientRect().top - 8
+      box.scrollTo({ top, behavior: 'smooth' })
+    }
   }
   const reorder = (from, to) => {
     if (from === to || from == null) return
@@ -500,10 +514,10 @@ export default function Admin() {
     const [moved] = list.splice(from, 1)
     list.splice(to, 0, moved)
     save({ ...project, [itemKey]: list })
-    setOpenIdx(to)
+    setFocusReq({ idx: to, n: Date.now() })
   }
   const addItem = () => {
-    setOpenIdx(items.length)
+    setFocusReq({ idx: items.length, n: Date.now() })
     if (isFrames) {
       save({ ...project, frames: [...items, defaultFrame(addType, addTitle)] })
     } else {
@@ -549,7 +563,7 @@ export default function Admin() {
     if (!paths.length || !isFrames) return
     const start = items.length
     save({ ...project, frames: [...items, ...paths.map(src => ({ type: 'photo', image: { src, alt: '' }, width: 'standard' }))] })
-    setOpenIdx(start)
+    setFocusReq({ idx: start, n: Date.now() })
     // Fill in each new frame's real pixel dimensions once its image loads;
     // the src check keeps the patch off any frame that has since moved.
     paths.forEach((src, k) => {
@@ -677,6 +691,8 @@ export default function Admin() {
         </div>
       )}
 
+      <div className="admin-layout">
+      <div className="admin-col-edit">
       <section className="admin-fields">
         <label>Title <input value={project.title || ''} onChange={e => updateField('title', e.target.value)} /></label>
         <label>Year <input value={project.year || ''} onChange={e => updateField('year', e.target.value)} /></label>
@@ -717,64 +733,29 @@ export default function Admin() {
         </section>
       )}
 
-      {isFrames && poolFiles.length > 0 && (
-        <section className="admin-pool">
-          <div className="admin-pool-head">
-            <h2>Image pool</h2>
-            <span className="admin-pool-count">{poolFiles.length} in folder · {unusedFiles.length} unused</span>
-            <button type="button" disabled={!unusedFiles.length} onClick={() => appendPhotoFrames(unusedFiles)}>
-              Import all unused ({unusedFiles.length})
-            </button>
-          </div>
-          <div className="admin-poolgrid">
-            {poolFiles.map(path => {
-              const usedAt = usedSrcs.get(path)
-              return (
-                <div key={path} className={`admin-pool-item${usedAt != null ? ' used' : ''}`}>
-                  <img src={path} alt="" loading="lazy" />
-                  <span className="admin-pool-name" title={path}>{path.split('/').pop()}</span>
-                  {usedAt != null
-                    ? <span className="admin-pool-badge">Frame #{usedAt + 1}</span>
-                    : <button type="button" onClick={() => appendPhotoFrames([path])}>+ Add frame</button>}
-                </div>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
       <section className="admin-units">
         {items.map((item, i) => {
-          const open = openIdx === i
           return (
           <div
             key={i}
-            className={`admin-unit${open ? '' : ' collapsed'}`}
+            className={`admin-unit${isFrames && syncIdx === i ? ' synced' : ''}`}
             data-admin-idx={i}
             draggable
             onDragStart={() => setDragIdx(i)}
             onDragOver={e => e.preventDefault()}
             onDrop={() => { reorder(dragIdx, i); setDragIdx(null) }}
+            onClick={isFrames ? e => { if (!e.target.closest('input, textarea, select, button, a, label')) syncPreview(i) } : undefined}
           >
             <div className="admin-unit-head">
-              <button type="button" className="admin-collapse-toggle" aria-expanded={open}
-                aria-label={open ? 'Collapse frame' : 'Expand frame'}
-                onClick={() => setOpenIdx(open ? -1 : i)}>{open ? '▾' : '▸'}</button>
               <span className="admin-unit-num">#{i + 1}</span>
-              <div className="admin-type-seg">
-                {typeList.map(t => (
-                  <button key={t.id} className={item.type === t.id ? 'active' : ''}
-                    onClick={() => { setOpenIdx(i); updateItem(i, isFrames ? normalizeFrame({ ...item, type: t.id }) : normalizeUnit({ ...item, type: t.id })) }}>{t.label}</button>
-                ))}
-              </div>
-              {!open && <span className="admin-unit-summary">{itemSummary(item, isFrames)}</span>}
+              <span className="admin-type-label">{(typeList.find(t => t.id === item.type) || {}).label || item.type}</span>
               <div className="admin-unit-actions">
                 <button onClick={() => move(i, -1)} aria-label="Move up">↑</button>
                 <button onClick={() => move(i, 1)} aria-label="Move down">↓</button>
                 <button onClick={() => removeItem(i)} aria-label="Remove">✕</button>
               </div>
             </div>
-            {open && (isFrames ? (
+            {(isFrames ? (
               <FrameFields frame={item} update={item2 => updateItem(i, item2)} slug={slug} folderImages={folderImages} />
             ) : (item.type === 'title' || item.type === 'text') ? (
               <textarea className="admin-unit-text" rows={item.type === 'text' ? 6 : 2}
@@ -807,17 +788,6 @@ export default function Admin() {
         </div>
       </section>
 
-      <section className="admin-preview">
-        <h2>Visitor preview</h2>
-        <div className="admin-preview-box">
-          <h1>{project.title}</h1>
-          {project.intro ? <p className="project-intro">{project.intro}</p> : null}
-          {isFrames
-            ? <ProjectFrames project={project} />
-            : previewItems.map((u, idx) => <Unit key={idx} unit={u} />)}
-        </div>
-      </section>
-
       <section className="admin-json">
         <h2>JSON</h2>
         <textarea rows={16} value={jsonText} onChange={e => { setJsonText(e.target.value); setJsonDirty(true); dirtyRef.current = true }} />
@@ -829,6 +799,55 @@ export default function Admin() {
           {jsonDirty ? <span className="admin-dirty">JSON edited — not yet applied</span> : null}
         </div>
       </section>
+      </div>
+
+      <div className="admin-col-side">
+      <div className="admin-side-sticky">
+        <section className="admin-preview">
+          <div className="admin-preview-head">
+            <h2>Visitor preview</h2>
+            <div className="admin-type-seg">
+              <button type="button" className={previewWidth === 'phone' ? 'active' : ''} onClick={() => setPreviewWidth('phone')}>Phone</button>
+              <button type="button" className={previewWidth === 'full' ? 'active' : ''} onClick={() => setPreviewWidth('full')}>Full</button>
+            </div>
+          </div>
+          <div className={`admin-preview-box ${previewWidth === 'phone' ? 'is-phone' : 'is-full'}`}>
+            <h1>{project.title}</h1>
+            {project.intro ? <p className="project-intro">{project.intro}</p> : null}
+            {isFrames
+              ? <ProjectFrames project={project} />
+              : previewItems.map((u, idx) => <Unit key={idx} unit={u} />)}
+          </div>
+        </section>
+
+        {isFrames && poolFiles.length > 0 && (
+          <section className="admin-pool">
+            <div className="admin-pool-head">
+              <h2>Image pool</h2>
+              <span className="admin-pool-count">{poolFiles.length} in folder · {unusedFiles.length} unused</span>
+              <button type="button" disabled={!unusedFiles.length} onClick={() => appendPhotoFrames(unusedFiles)}>
+                Add all unused ({unusedFiles.length})
+              </button>
+            </div>
+            <div className="admin-poolgrid">
+              {poolFiles.map(path => {
+                const usedAt = usedSrcs.get(path)
+                return (
+                  <div key={path} className={`admin-pool-item${usedAt != null ? ' used' : ''}`}>
+                    <img src={path} alt="" loading="lazy" />
+                    <span className="admin-pool-name" title={path}>{path.split('/').pop()}</span>
+                    {usedAt != null
+                      ? <span className="admin-pool-badge">Frame #{usedAt + 1}</span>
+                      : <button type="button" onClick={() => appendPhotoFrames([path])}>+ Add frame</button>}
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        )}
+      </div>
+      </div>
+      </div>
     </div>
   )
 }
