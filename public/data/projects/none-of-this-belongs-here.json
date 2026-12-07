@@ -104,18 +104,12 @@
     {
       "type": "photo",
       "image": {
-        "src": "/images/none-of-this-belongs-here/16-cemetery-cross.jpg",
-        "alt": "Cemetery cross"
+        "src": "/images/none-of-this-belongs-here/diptych-cemetery-cross-and-silo.jpg",
+        "alt": "",
+        "w": 3467,
+        "h": 1638
       },
       "width": "bleed"
-    },
-    {
-      "type": "photo",
-      "image": {
-        "src": "/images/none-of-this-belongs-here/17-silo-with-torn-cladding.jpg",
-        "alt": "Silo with torn cladding"
-      },
-      "width": "standard"
     },
     {
       "type": "photo",
@@ -144,18 +138,12 @@
     {
       "type": "photo",
       "image": {
-        "src": "/images/none-of-this-belongs-here/D37_9238.jpg",
-        "alt": "Private property"
+        "src": "/images/none-of-this-belongs-here/diptych-posted-post-and-brush.jpg",
+        "alt": "",
+        "w": 5259,
+        "h": 1975
       },
-      "width": "bleed"
-    },
-    {
-      "type": "photo",
-      "image": {
-        "src": "/images/none-of-this-belongs-here/D37_9424.jpg",
-        "alt": "Overgrown new neighborhood"
-      },
-      "width": "bleed"
+      "width": "standard"
     },
     {
       "type": "photo",
