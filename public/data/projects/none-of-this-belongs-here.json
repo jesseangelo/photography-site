@@ -104,9 +104,9 @@
     {
       "type": "photo",
       "image": {
-        "src": "/images/none-of-this-belongs-here/diptych-cemetery-cross-and-silo.jpg",
+        "src": "/images/none-of-this-belongs-here/diptych-cemetery-cross-and-silo-28px.jpg",
         "alt": "",
-        "w": 3467,
+        "w": 3528,
         "h": 1638
       },
       "width": "bleed"
@@ -138,12 +138,12 @@
     {
       "type": "photo",
       "image": {
-        "src": "/images/none-of-this-belongs-here/diptych-posted-post-and-brush.jpg",
+        "src": "/images/none-of-this-belongs-here/diptych-posted-post-and-brush-28px.jpg",
         "alt": "",
-        "w": 5259,
+        "w": 5367,
         "h": 1975
       },
-      "width": "standard"
+      "width": "bleed"
     },
     {
       "type": "photo",
